@@ -1,6 +1,7 @@
 """Test the CLI commands"""
 
 import platform
+from importlib import metadata
 from pathlib import Path
 
 import pytest
@@ -9,22 +10,25 @@ from click.testing import CliRunner
 from disk_objectstore import cli
 from disk_objectstore.dataclasses import ObjectCount
 
+CLICK_VERSION = tuple(int(part) for part in metadata.version('click').split('.')[:2])
+
 
 def test_main_command_missing_command(temp_dir):
     """Test calling the main command."""
     result = CliRunner().invoke(cli.main, [f'--path={temp_dir}'])
     # This should fail
     assert result.exit_code != 0
-    assert 'Missing command' in result.stdout
+    assert 'Missing command' in result.output
 
 
 def test_main_command_no_params():
     """Test calling the main command."""
     result = CliRunner().invoke(cli.main)
-    # This should work and show a help/usage
-    assert result.exit_code == 0
-    assert 'Usage:' in result.stdout
-    assert 'Commands:' in result.stdout
+    # Click >= 8.2 exits with code 2 when a group is invoked without a subcommand
+    expected_exit_code = 2 if CLICK_VERSION >= (8, 2) else 0
+    assert result.exit_code == expected_exit_code
+    assert 'Usage:' in result.output
+    assert 'Commands:' in result.output
 
 
 def test_create(temp_dir):
@@ -129,7 +133,7 @@ def test_validate(temp_container, verbose):
     assert 'No errors found' in result.stdout
     if verbose:
         # Show progress bar
-        assert '100%' in result.stdout
+        assert '100%' in result.output
 
 
 @pytest.mark.parametrize('verbose', [True, False])
@@ -189,7 +193,7 @@ def test_validate_no_progressbar(temp_container, verbose, monkeypatch):
         result = CliRunner().invoke(cli.validate, obj=obj)
 
     assert result.exit_code == 0
-    assert 'INFO: no `tqdm` package found' in result.stdout
+    assert 'INFO: no `tqdm` package found' in result.output
     assert 'No errors found' in result.stdout
 
 
